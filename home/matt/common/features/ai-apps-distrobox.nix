@@ -8,7 +8,7 @@
   distrobox = "${pkgs.distrobox}/bin/distrobox";
   update = pkgs.writeShellScript "ai-apps-update" ''
     set -euo pipefail
-    ${distrobox} enter ai-apps -- sudo apt-get update
+    ${distrobox} enter ai-apps -- sudo apt-get update --error-on=any
     ${distrobox} enter ai-apps -- sudo apt-get upgrade -y
   '';
   # The box inherits the host PATH and can see /nix/store, so a bare `claude-desktop` would run
@@ -60,8 +60,16 @@ in {
   '';
 
   systemd.user.services.ai-apps-update = {
-    Unit.Description = "Update apt packages and Grok Bot in the ai-apps distrobox";
+    Unit = {
+      Description = "Update apt packages and Grok Bot in the ai-apps distrobox";
+      # Runs often fire before the network is up (boot catch-up, midnight blips); retry instead
+      # of waiting a day. User units can't order after network-online.target.
+      StartLimitIntervalSec = "3h";
+      StartLimitBurst = 6;
+    };
     Service = {
+      Restart = "on-failure";
+      RestartSec = "15min";
       Type = "oneshot";
       # podman needs newuidmap (setuid wrapper) and the system profile.
       Environment = "PATH=/run/wrappers/bin:/run/current-system/sw/bin";
