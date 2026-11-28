@@ -12,6 +12,7 @@
     ./unlock-luks.nix
     ./docker-backup.nix
     ./docker-diff.nix
+    ./homepage-secrets.nix
     ./mount-scooter.nix
     ./hardware-configuration.nix
   ];
