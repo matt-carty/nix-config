@@ -5,7 +5,7 @@
 {lib, ...}: let
   # Homepage runs as root unless PUID is set on its container. If you set
   # PUID, put that number here so the container can read the files.
-  homepageUid = 0;
+  homepageUid = 1000;
   keys = [
     "homepage_sonarr_key"
     "homepage_radarr_key"
