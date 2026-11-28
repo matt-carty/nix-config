@@ -5,6 +5,7 @@ keys:
   - &server_behemoth age1q7zh76nm5jvkk8ty5zh6llc5899d68g3equc7yjv0jvhczg9mvvs9jqarf
   - &server_razorback age18ywuzhkx72u0za0rvg52cttzwmvmpywfs2cejy75fe20unf2635q967fwu
   - &server_tycho age1f043lcslpfxzhrxzs5kcdtyhn73ggas9gy6nmz3sm29zlgxl548qfv5xc2
+  - &server_flint age1n5m67c5zfllcuurxazwyny3lqjjg4a0s5dq0lr0fzpudagf9v9ysng4e20
 creation_rules:
   - path_regex: secrets/secrets.yaml$
     key_groups:
@@ -13,3 +14,4 @@ creation_rules:
       - *server_behemoth
       - *server_razorback
       - *server_tycho
+      - *server_flint
