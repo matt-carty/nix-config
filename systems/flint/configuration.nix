@@ -6,10 +6,15 @@
     ../common/global/default.nix
     ../common/optional/nfs-shares.nix
     ../common/optional/server/docker.nix
+    ./arr-stack.nix
     ./hardware-configuration.nix
   ];
 
   networking.hostName = "flint";
+
+  sops.defaultSopsFile = ../../secrets/secrets.yaml;
+  sops.defaultSopsFormat = "yaml";
+  sops.age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
 
   nixpkgs.overlays = [
     # neovim-nightly-overlay.overlays.default
