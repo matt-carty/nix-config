@@ -86,6 +86,7 @@
         modules = [
           ./systems/flint/configuration.nix
           nvf.nixosModules.default
+          sops-nix.nixosModules.sops
         ];
       };
       # NUC server for skippy
