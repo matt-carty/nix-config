@@ -29,10 +29,27 @@
     import json
     import os
     import pathlib
+    import re
     import subprocess
     import urllib.request
 
     STATE_DIR = pathlib.Path("${stateDir}")
+
+    # Known-benign churn, per container. Keep these narrow: a blanket /tmp
+    # or /var/tmp ignore would hide exactly the dropper this check exists
+    # to catch. Each pattern is matched against the path in a diff line.
+    IGNORE = {
+        # Paperless-ngx scratch dirs (PAPERLESS_SCRATCH_DIR), one
+        # tempfile.mkdtemp(prefix="paperless-") per consumed document.
+        "paperless-webserver-1": [
+            re.compile(r"^/tmp/paperless(/paperless-[A-Za-z0-9_]{8}(/.*)?)?$"),
+        ],
+    }
+
+
+    def ignored(name, line):
+        path = line.split(" ", 1)[-1]
+        return any(p.match(path) for p in IGNORE.get(name, []))
 
 
     def docker(*args):
@@ -63,7 +80,11 @@
 
         for name in running_containers():
             diff = docker("diff", name).strip()
-            lines = {line for line in diff.splitlines() if line}
+            lines = {
+                line
+                for line in diff.splitlines()
+                if line and not ignored(name, line)
+            }
             state_file = STATE_DIR / f"{name}.known"
 
             if not state_file.exists():
