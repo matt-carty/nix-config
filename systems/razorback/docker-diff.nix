@@ -35,27 +35,75 @@
 
     STATE_DIR = pathlib.Path("${stateDir}")
 
-    # Known-benign churn, per container. Keep these narrow: a blanket /tmp
-    # or /var/tmp ignore would hide exactly the dropper this check exists
-    # to catch. Each pattern is matched against the path in a diff line.
-    IGNORE = {
+    # Known-benign churn, per container: paths that may appear as EMPTY
+    # DIRECTORIES only. A diff entry is ignored when its path matches,
+    # nothing below it appears in the diff (docker diff lists every added
+    # file, so a dropped payload inside shows up and still alerts), and it
+    # is verified to be a real directory -- not a file or symlink wearing
+    # the expected name. Keep patterns narrow: a blanket /tmp or /var/tmp
+    # ignore would hide exactly the dropper this check exists to catch.
+    EMPTY_DIRS = {
         # Paperless-ngx scratch dirs (PAPERLESS_SCRATCH_DIR), one
         # tempfile.mkdtemp(prefix="paperless-") per consumed document.
+        # Normally removed within seconds; leftovers from failed jobs are
+        # empty dirs. Anything left inside one alerts.
         "paperless-webserver-1": [
-            re.compile(r"^/tmp/paperless(/paperless-[A-Za-z0-9_]{8}(/.*)?)?$"),
+            re.compile(r"^/tmp/paperless/paperless-[a-z0-9_]{8}$"),
         ],
     }
-
-
-    def ignored(name, line):
-        path = line.split(" ", 1)[-1]
-        return any(p.match(path) for p in IGNORE.get(name, []))
 
 
     def docker(*args):
         return subprocess.run(
             ["docker", *args], capture_output=True, text=True, check=True
         ).stdout
+
+
+    def upper_dir(name):
+        # The container's writable layer as seen from the host, so the
+        # type check doesn't trust anything running inside the container.
+        # Missing with the containerd image store; callers fall back.
+        try:
+            out = docker(
+                "inspect", "-f", "{{.GraphDriver.Data.UpperDir}}", name
+            ).strip()
+        except subprocess.CalledProcessError:
+            return None
+        if out and out != "<no value>" and os.path.isdir(out):
+            return pathlib.Path(out)
+        return None
+
+
+    def is_real_dir(name, upper, path):
+        if upper is not None:
+            target = upper / path.lstrip("/")
+            return target.is_dir() and not target.is_symlink()
+        # Fallback: ask the container. stat doesn't follow symlinks, so a
+        # symlink reports "symbolic link". Any error fails closed (alert).
+        try:
+            kind = docker("exec", name, "stat", "-c", "%F", path).strip()
+        except subprocess.CalledProcessError:
+            return False
+        return kind == "directory"
+
+
+    def filter_ignored(name, lines):
+        patterns = EMPTY_DIRS.get(name)
+        if not patterns:
+            return lines
+        paths = {line.split(" ", 1)[-1] for line in lines}
+        upper = upper_dir(name)
+        keep = set()
+        for line in lines:
+            path = line.split(" ", 1)[-1]
+            if (
+                any(p.match(path) for p in patterns)
+                and not any(o.startswith(path + "/") for o in paths)
+                and is_real_dir(name, upper, path)
+            ):
+                continue
+            keep.add(line)
+        return keep
 
 
     def running_containers():
@@ -80,11 +128,9 @@
 
         for name in running_containers():
             diff = docker("diff", name).strip()
-            lines = {
-                line
-                for line in diff.splitlines()
-                if line and not ignored(name, line)
-            }
+            lines = filter_ignored(
+                name, {line for line in diff.splitlines() if line}
+            )
             state_file = STATE_DIR / f"{name}.known"
 
             if not state_file.exists():
