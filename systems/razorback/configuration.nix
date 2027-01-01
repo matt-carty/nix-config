@@ -65,6 +65,16 @@
     memoryPercent = 50;
   };
 
+  # SSD overflow once zram is full. zram has the higher priority (5), so it's
+  # used first. The root disk is LUKS-encrypted, so this stays encrypted too.
+  swapDevices = [
+    {
+      device = "/var/lib/swapfile";
+      size = 8 * 1024; # MiB
+      priority = 1;
+    }
+  ];
+
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.kernelParams = ["kvm.enable_virt_at_load=0"]; # temporary fix for virtualbox
