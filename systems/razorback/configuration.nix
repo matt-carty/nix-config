@@ -57,6 +57,14 @@
     photosArchive = true;
   };
 
+  # Compressed swap in RAM. razorback had no swap, so any memory spike went
+  # straight to the OOM killer. zram only uses RAM when pages are swapped out.
+  zramSwap = {
+    enable = true;
+    algorithm = "zstd";
+    memoryPercent = 50;
+  };
+
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.kernelParams = ["kvm.enable_virt_at_load=0"]; # temporary fix for virtualbox
